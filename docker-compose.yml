@@ -1,0 +1,56 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    container_name: vistto_postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: vistto
+      POSTGRES_PASSWORD: vistto123
+      POSTGRES_DB: vistto_db
+    ports:
+      - "5432:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U vistto -d vistto_db"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: vistto_api
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    environment:
+      DATABASE_URL: postgresql://vistto:vistto123@postgres:5432/vistto_db
+      JWT_SECRET: supersecretjwt_vistto_2026
+      BETTER_AUTH_SECRET: betterauth_secret_vistto_2026
+      BETTER_AUTH_URL: http://localhost:3001
+      PORT: 3001
+      NODE_ENV: development
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: vistto_web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    environment:
+      NEXT_PUBLIC_API_URL: http://localhost:3001
+      BETTER_AUTH_URL: http://api:3001
+      BETTER_AUTH_SECRET: betterauth_secret_vistto_2026
+      NODE_ENV: production
+    depends_on:
+      - api
+
+volumes:
+  postgres_data:
