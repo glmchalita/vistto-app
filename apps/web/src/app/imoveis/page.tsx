@@ -6,6 +6,7 @@ import { useSession } from '@/lib/auth-client'
 import { apiFetch } from '@/lib/api'
 import { Navbar } from '@/components/Navbar'
 import { StatusBadge } from '@/components/StatusBadge'
+import { NewPropertyModal } from '@/components/NewPropertyModal'
 import {
   Building2, TrendingUp, Home, Plus,
   ChevronRight, MapPin, Loader2
@@ -35,18 +36,21 @@ export default function ImoveisPage() {
   const { data: session, isPending } = useSession()
   const [properties, setProperties] = useState<Property[]>([])
   const [loading, setLoading] = useState(true)
+  const [modalOpen, setModalOpen] = useState(false)
 
   useEffect(() => {
     if (!isPending && !session) router.push('/login')
   }, [session, isPending, router])
 
+  function loadProperties() {
+    apiFetch<Property[]>('/api/properties')
+      .then(setProperties)
+      .catch(console.error)
+      .finally(() => setLoading(false))
+  }
+
   useEffect(() => {
-    if (session) {
-      apiFetch<Property[]>('/api/properties')
-        .then(setProperties)
-        .catch(console.error)
-        .finally(() => setLoading(false))
-    }
+    if (session) loadProperties()
   }, [session])
 
   if (isPending || !session) {
@@ -74,7 +78,10 @@ export default function ImoveisPage() {
               {properties.length} imóvel{properties.length !== 1 ? 'is' : ''} cadastrado{properties.length !== 1 ? 's' : ''}
             </p>
           </div>
-          <button className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl transition shadow-sm">
+          <button
+            onClick={() => setModalOpen(true)}
+            className="inline-flex items-center gap-2 bg-brand-600 hover:bg-brand-700 text-white text-sm font-medium px-4 py-2.5 rounded-xl transition shadow-sm"
+          >
             <Plus className="w-4 h-4" />
             Novo imóvel
           </button>
@@ -170,6 +177,15 @@ export default function ImoveisPage() {
           </div>
         )}
       </main>
+
+      <NewPropertyModal
+        open={modalOpen}
+        onClose={() => setModalOpen(false)}
+        onCreated={() => {
+          setModalOpen(false)
+          loadProperties()
+        }}
+      />
     </div>
   )
 }
