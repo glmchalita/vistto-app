@@ -2,6 +2,7 @@
 
 import { useState } from 'react'
 import { useRouter } from 'next/navigation'
+import Link from 'next/link'
 import { signIn } from '@/lib/auth-client'
 import { Building2, Eye, EyeOff, Loader2 } from 'lucide-react'
 import { ThemeToggle } from '@/components/ThemeToggle'
@@ -106,6 +107,18 @@ export default function LoginPage() {
               {loading ? 'Entrando...' : 'Entrar'}
             </button>
           </form>
+
+          <div className="mt-6 pt-5 border-t border-slate-100 dark:border-slate-800 text-center">
+            <p className="text-sm text-slate-500 dark:text-slate-400">
+              Ainda nao tem conta?{' '}
+              <Link
+                href="/cadastro"
+                className="font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 transition"
+              >
+                Criar conta
+              </Link>
+            </p>
+          </div>
         </div>
 
         <p className="text-center text-xs text-slate-400 mt-6">
