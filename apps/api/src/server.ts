@@ -1,8 +1,10 @@
 import Fastify from 'fastify'
 import cors from '@fastify/cors'
 import cookie from '@fastify/cookie'
+import multipart from '@fastify/multipart'
 import { auth } from './lib/auth'
 import { propertiesRoutes } from './routes/properties'
+import { documentsRoutes } from './routes/documents'
 
 const app = Fastify({ logger: true })
 
@@ -19,6 +21,11 @@ async function bootstrap() {
 
   // Cookies
   await app.register(cookie)
+
+  // Multipart uploads (cofre digital de documentos)
+  await app.register(multipart, {
+    limits: { fileSize: 10 * 1024 * 1024, files: 1 },
+  })
 
   // BetterAuth handler — captures all /api/auth/* routes
   app.all('/api/auth/*', async (request, reply) => {
@@ -39,6 +46,9 @@ async function bootstrap() {
 
   // Properties domain
   app.register(propertiesRoutes, { prefix: '/api/properties' })
+
+  // Documents domain (cofre digital em Cloudflare R2)
+  app.register(documentsRoutes, { prefix: '/api' })
 
   // Health check
   app.get('/health', async () => ({ status: 'ok', service: 'vistto-api' }))
