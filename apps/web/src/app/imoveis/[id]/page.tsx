@@ -7,9 +7,12 @@ import { apiFetch } from '@/lib/api'
 import { Navbar } from '@/components/Navbar'
 import { StatusBadge } from '@/components/StatusBadge'
 import { EventIcon, eventLabel, eventColor, EventType } from '@/components/EventBadge'
+import { NewEventModal } from '@/components/NewEventModal'
+import { DocumentsCard } from '@/components/DocumentsCard'
+import { EditPropertyModal } from '@/components/EditPropertyModal'
 import {
   ArrowLeft, MapPin, User, Building2,
-  Calendar, Plus, Loader2, DollarSign
+  Calendar, Plus, Loader2, DollarSign, Pencil, Trash2
 } from 'lucide-react'
 
 interface Event {
@@ -64,18 +67,49 @@ export default function PropertyDetailPage() {
   const { data: session, isPending } = useSession()
   const [property, setProperty] = useState<Property | null>(null)
   const [loading, setLoading] = useState(true)
+  const [eventModalOpen, setEventModalOpen] = useState(false)
+  const [editModalOpen, setEditModalOpen] = useState(false)
+  const [deletingEventId, setDeletingEventId] = useState<string | null>(null)
 
   useEffect(() => {
     if (!isPending && !session) router.push('/login')
   }, [session, isPending, router])
 
-  useEffect(() => {
-    if (session && params.id) {
-      apiFetch<Property>(`/api/properties/${params.id}`)
-        .then(setProperty)
-        .catch(() => router.push('/imoveis'))
-        .finally(() => setLoading(false))
+  function loadProperty() {
+    return apiFetch<Property>(`/api/properties/${params.id}`)
+      .then(setProperty)
+      .catch(() => router.push('/imoveis'))
+      .finally(() => setLoading(false))
+  }
+
+  async function handleDeleteProperty() {
+    if (!property) return
+    if (!confirm(`Excluir "${property.address}"? Todos os eventos e documentos deste imovel serao removidos. Esta acao nao pode ser desfeita.`)) return
+    try {
+      await apiFetch(`/api/properties/${property.id}`, { method: 'DELETE' })
+      router.push('/imoveis')
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Nao foi possivel excluir o imovel.')
     }
+  }
+
+  async function handleDeleteEvent(eventId: string) {
+    if (!property) return
+    if (!confirm('Excluir este evento da linha do tempo?')) return
+    setDeletingEventId(eventId)
+    try {
+      await apiFetch(`/api/properties/${property.id}/events/${eventId}`, { method: 'DELETE' })
+      await loadProperty()
+    } catch (err) {
+      alert(err instanceof Error ? err.message : 'Nao foi possivel excluir o evento.')
+    } finally {
+      setDeletingEventId(null)
+    }
+  }
+
+  useEffect(() => {
+    if (session && params.id) loadProperty()
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [session, params.id, router])
 
   if (isPending || !session || loading) {
@@ -118,6 +152,23 @@ export default function PropertyDetailPage() {
                 <p className="text-xs text-slate-400 mb-1">Aluguel mensal</p>
                 <p className="text-2xl font-bold text-slate-900 dark:text-white">{formatCurrency(Number(property.rentValue))}</p>
               </div>
+
+              <div className="mt-5 pt-5 border-t border-slate-100 dark:border-slate-800 flex gap-2">
+                <button
+                  onClick={() => setEditModalOpen(true)}
+                  className="flex-1 inline-flex items-center justify-center gap-1.5 text-xs font-medium text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 hover:bg-slate-50 dark:hover:bg-slate-800 px-3 py-2 rounded-lg transition"
+                >
+                  <Pencil className="w-3.5 h-3.5" />
+                  Editar
+                </button>
+                <button
+                  onClick={handleDeleteProperty}
+                  className="inline-flex items-center justify-center gap-1.5 text-xs font-medium text-red-600 dark:text-red-400 border border-red-200 dark:border-red-900 hover:bg-red-50 dark:hover:bg-red-950/50 px-3 py-2 rounded-lg transition"
+                >
+                  <Trash2 className="w-3.5 h-3.5" />
+                  Excluir
+                </button>
+              </div>
             </div>
 
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6 space-y-4">
@@ -133,7 +184,10 @@ export default function PropertyDetailPage() {
             <div className="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-6">
               <div className="flex items-center justify-between mb-6">
                 <h2 className="font-semibold text-slate-900 dark:text-white">Linha do Tempo</h2>
-                <button className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 bg-brand-50 dark:bg-brand-950 hover:bg-brand-100 dark:hover:bg-brand-900 px-3 py-1.5 rounded-lg transition">
+                <button
+                  onClick={() => setEventModalOpen(true)}
+                  className="inline-flex items-center gap-1.5 text-xs font-medium text-brand-600 dark:text-brand-400 hover:text-brand-700 dark:hover:text-brand-300 bg-brand-50 dark:bg-brand-950 hover:bg-brand-100 dark:hover:bg-brand-900 px-3 py-1.5 rounded-lg transition"
+                >
                   <Plus className="w-3.5 h-3.5" />
                   Novo evento
                 </button>
@@ -171,7 +225,19 @@ export default function PropertyDetailPage() {
                                 </div>
                               )}
                             </div>
-                            <p className="text-xs text-slate-400 mt-2">{formatDate(event.date)}</p>
+                            <div className="flex items-center justify-between mt-2">
+                              <p className="text-xs text-slate-400">{formatDate(event.date)}</p>
+                              <button
+                                onClick={() => handleDeleteEvent(event.id)}
+                                disabled={deletingEventId === event.id}
+                                className="p-1 rounded text-slate-300 dark:text-slate-600 hover:text-red-600 dark:hover:text-red-400 disabled:opacity-50 transition"
+                                aria-label="Excluir evento"
+                              >
+                                {deletingEventId === event.id
+                                  ? <Loader2 className="w-3.5 h-3.5 animate-spin" />
+                                  : <Trash2 className="w-3.5 h-3.5" />}
+                              </button>
+                            </div>
                           </div>
                         </div>
                       )
@@ -180,9 +246,33 @@ export default function PropertyDetailPage() {
                 </div>
               )}
             </div>
+
+            <div className="mt-6">
+              <DocumentsCard propertyId={property.id} />
+            </div>
           </div>
         </div>
       </main>
+
+      <EditPropertyModal
+        open={editModalOpen}
+        property={property}
+        onClose={() => setEditModalOpen(false)}
+        onSaved={() => {
+          setEditModalOpen(false)
+          loadProperty()
+        }}
+      />
+
+      <NewEventModal
+        open={eventModalOpen}
+        propertyId={property.id}
+        onClose={() => setEventModalOpen(false)}
+        onCreated={() => {
+          setEventModalOpen(false)
+          loadProperty()
+        }}
+      />
     </div>
   )
 }
