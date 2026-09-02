@@ -1,5 +1,44 @@
+# A partir da Fase 5 o projeto roda contra infraestrutura em nuvem: Neon Postgres
+# e Cloudflare R2. As credenciais vem do .env, e nao mais fixas neste arquivo.
+#
+#   docker compose up --build                 -> usa Neon + R2 (padrao)
+#   docker compose --profile local up --build -> sobe um Postgres local, para
+#                                                desenvolvimento offline
 services:
+  api:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    container_name: vistto_api
+    restart: unless-stopped
+    ports:
+      - "3001:3001"
+    # Le DATABASE_URL, BETTER_AUTH_SECRET e as credenciais do R2 do .env.
+    env_file:
+      - .env
+    environment:
+      PORT: 3001
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    container_name: vistto_web
+    restart: unless-stopped
+    ports:
+      - "3000:3000"
+    env_file:
+      - .env
+    environment:
+      NODE_ENV: production
+    depends_on:
+      - api
+
+  # Opcional: Postgres local para desenvolvimento sem rede. Nao sobe por padrao.
+  # Ao usar este perfil, aponte DATABASE_URL no .env para:
+  #   postgresql://vistto:vistto123@postgres:5432/vistto_db
   postgres:
+    profiles: ["local"]
     image: postgres:16-alpine
     container_name: vistto_postgres
     restart: unless-stopped
@@ -16,41 +55,6 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
-
-  api:
-    build:
-      context: .
-      dockerfile: apps/api/Dockerfile
-    container_name: vistto_api
-    restart: unless-stopped
-    ports:
-      - "3001:3001"
-    environment:
-      DATABASE_URL: postgresql://vistto:vistto123@postgres:5432/vistto_db
-      JWT_SECRET: supersecretjwt_vistto_2026
-      BETTER_AUTH_SECRET: betterauth_secret_vistto_2026
-      BETTER_AUTH_URL: http://localhost:3001
-      PORT: 3001
-      NODE_ENV: development
-    depends_on:
-      postgres:
-        condition: service_healthy
-
-  web:
-    build:
-      context: .
-      dockerfile: apps/web/Dockerfile
-    container_name: vistto_web
-    restart: unless-stopped
-    ports:
-      - "3000:3000"
-    environment:
-      NEXT_PUBLIC_API_URL: http://localhost:3001
-      BETTER_AUTH_URL: http://api:3001
-      BETTER_AUTH_SECRET: betterauth_secret_vistto_2026
-      NODE_ENV: production
-    depends_on:
-      - api
 
 volumes:
   postgres_data:

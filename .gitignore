@@ -5,3 +5,5 @@ dist/
 *.env.local
 .DS_Store
 postgres_data/
+next-env.d.ts
+*.tsbuildinfo
