@@ -3,6 +3,7 @@ import cors from '@fastify/cors'
 import cookie from '@fastify/cookie'
 import multipart from '@fastify/multipart'
 import { auth } from './lib/auth'
+import { webOrigins } from './lib/config'
 import { propertiesRoutes } from './routes/properties'
 import { documentsRoutes } from './routes/documents'
 
@@ -11,10 +12,7 @@ const app = Fastify({ logger: true })
 async function bootstrap() {
   // CORS — allow web app origin
   await app.register(cors, {
-    origin: [
-      'http://localhost:3000',
-      'http://web:3000',
-    ],
+    origin: webOrigins,
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
   })

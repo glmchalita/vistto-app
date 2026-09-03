@@ -63,6 +63,7 @@ Preencha o `.env`:
 | `R2_BUCKET` | Nome do bucket (ex.: `vistto`) |
 | `R2_ACCESS_KEY_ID` | Cloudflare → R2 → Account Details → API Tokens → Manage |
 | `R2_SECRET_ACCESS_KEY` | Exibida **uma única vez** na criação do token |
+| `WEB_ORIGIN` | Origens do CORS, separadas por vírgula (em deploy, a URL da Vercel) |
 
 > O cofre digital é opcional no boot: sem as credenciais do R2 a API sobe
 > normalmente e apenas as rotas de documentos respondem 503.
@@ -150,3 +151,42 @@ pertence ao usuário autenticado.
 | `/cadastro` | Criação de conta |
 | `/imoveis` | Carteira com dashboard consolidado |
 | `/imoveis/[id]` | Detalhe, linha do tempo e cofre digital |
+
+---
+
+## Deploy
+
+O frontend vai para a Vercel e a API para o Railway. Como ficam em domínios
+diferentes, a sessão só funciona com o cookie configurado para cross-site — a
+API faz isso automaticamente quando `BETTER_AUTH_URL` é `https`.
+
+### API no Railway
+
+Aponte para a raiz do repositório usando `apps/api/Dockerfile`. Variáveis:
+
+| Variável | Valor |
+|---|---|
+| `DATABASE_URL` | Connection string do Neon |
+| `BETTER_AUTH_SECRET` | `openssl rand -base64 32` |
+| `BETTER_AUTH_URL` | A URL pública da própria API (ex.: `https://vistto-api.up.railway.app`) |
+| `WEB_ORIGIN` | A URL da Vercel (ex.: `https://vistto.vercel.app`) |
+| `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` | Credenciais do R2 |
+
+Não defina `PORT`: o Railway injeta a dele, e o servidor já respeita.
+
+### Web na Vercel
+
+| Configuração | Valor |
+|---|---|
+| Root Directory | `apps/web` |
+| `NEXT_PUBLIC_API_URL` | A URL da API no Railway |
+
+`NEXT_PUBLIC_API_URL` é lida em tempo de build — ao trocá-la, refaça o deploy.
+
+### Ordem
+
+1. Suba a API no Railway e anote a URL
+2. Faça o deploy na Vercel com `NEXT_PUBLIC_API_URL` apontando para ela
+3. Volte ao Railway e ajuste `WEB_ORIGIN` e `BETTER_AUTH_URL` com as URLs finais
+4. Teste o login: se ele retorna 200 mas as telas dão 401, o problema é o cookie
+   cross-site — confira `BETTER_AUTH_URL` (precisa ser `https`)
