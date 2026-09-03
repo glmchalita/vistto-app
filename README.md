@@ -162,7 +162,15 @@ API faz isso automaticamente quando `BETTER_AUTH_URL` é `https`.
 
 ### API no Railway
 
-Aponte para a raiz do repositório usando `apps/api/Dockerfile`. Variáveis:
+O Railway detecta o monorepo e usa o Railpack (não o Dockerfile). Isso funciona:
+o script de build do `apps/api` roda `prisma generate` antes do `tsc`, então o
+Prisma Client existe em qualquer builder.
+
+> Se preferir o Dockerfile, configure o builder como Dockerfile apontando para
+> `apps/api/Dockerfile`. O comportamento é equivalente, com a diferença de que o
+> entrypoint do Docker também roda `prisma db push` a cada boot.
+
+Variáveis:
 
 | Variável | Valor |
 |---|---|
@@ -190,3 +198,7 @@ Não defina `PORT`: o Railway injeta a dele, e o servidor já respeita.
 3. Volte ao Railway e ajuste `WEB_ORIGIN` e `BETTER_AUTH_URL` com as URLs finais
 4. Teste o login: se ele retorna 200 mas as telas dão 401, o problema é o cookie
    cross-site — confira `BETTER_AUTH_URL` (precisa ser `https`)
+
+> Com o Railpack, o start é `node dist/server.js` e o `prisma db push` **não**
+> roda no deploy. Como o schema já está aplicado no Neon, não há problema; ao
+> alterar o schema, rode o push manualmente antes de publicar.

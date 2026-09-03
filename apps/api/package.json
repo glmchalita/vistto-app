@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "tsx watch src/server.ts",
-    "build": "tsc",
+    "build": "prisma generate --schema=../../packages/db/schema.prisma && tsc",
     "start": "node dist/server.js",
     "db:generate": "prisma generate --schema=../../packages/db/schema.prisma",
     "db:migrate": "prisma migrate deploy --schema=../../packages/db/schema.prisma",
